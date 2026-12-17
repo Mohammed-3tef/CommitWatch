@@ -57,7 +57,9 @@ const elements = {
   lastCheckTime: document.getElementById('last-check-time'),
   activityList: document.getElementById('activity-list'),
   filterButtons: document.querySelectorAll('.filter-btn'),
-  clearActivityBtn: document.getElementById('clear-activity-btn')
+  clearActivityBtn: document.getElementById('clear-activity-btn'),
+  githubProfileBtn: document.getElementById('github-profile-btn'),
+  gitlabProfileBtn: document.getElementById('gitlab-profile-btn')
 };
 
 // =============================================================================
@@ -239,6 +241,25 @@ async function updateMainView() {
       }
     } else {
       elements.gitlabUserAvatar.classList.add('hidden');
+    }
+
+    // Profile buttons (open the user's profile in a new tab)
+    if (status.user && status.user.login) {
+      elements.githubProfileBtn.dataset.url =
+        status.user.html_url || `https://github.com/${encodeURIComponent(status.user.login)}`;
+      elements.githubProfileBtn.title = `GitHub profile (${status.user.login})`;
+      elements.githubProfileBtn.classList.remove('hidden');
+    } else {
+      elements.githubProfileBtn.classList.add('hidden');
+    }
+
+    if (status.gitlabUser && status.gitlabUser.login) {
+      elements.gitlabProfileBtn.dataset.url =
+        status.gitlabUser.web_url || `https://gitlab.com/${encodeURIComponent(status.gitlabUser.login)}`;
+      elements.gitlabProfileBtn.title = `GitLab profile (${status.gitlabUser.login})`;
+      elements.gitlabProfileBtn.classList.remove('hidden');
+    } else {
+      elements.gitlabProfileBtn.classList.add('hidden');
     }
     
     elements.userName.textContent = userNames.join(' / ');
@@ -683,6 +704,14 @@ function switchPlatformTab(platform) {
 /**
  * Handle settings button click
  */
+
+function handleOpenProfile(event) {
+  const url = event.currentTarget.dataset.url;
+  if (url) {
+    chrome.tabs.create({ url });
+  }
+}
+
 function handleOpenSettings() {
   chrome.runtime.openOptionsPage();
 }
@@ -737,6 +766,9 @@ async function init() {
   elements.settingsBtn.addEventListener('click', handleOpenSettings);
   elements.dashboardBtn.addEventListener('click', handleOpenDashboard);
   elements.themeToggleBtn.addEventListener('click', toggleTheme);
+
+  elements.githubProfileBtn.addEventListener('click', handleOpenProfile);
+  elements.gitlabProfileBtn.addEventListener('click', handleOpenProfile);
   
   // Set up platform filter buttons
   elements.filterButtons.forEach(btn => {

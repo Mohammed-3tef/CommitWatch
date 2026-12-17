@@ -1501,12 +1501,12 @@ input::placeholder {
   color: var(--color-primary-bright);
 }
 
-.contributor-stat-additions strong {
-  color: var(--color-success);
+.contributor-stat-github strong {
+  color: var(--color-text-secondary);
 }
 
-.contributor-stat-deletions strong {
-  color: var(--color-error);
+.contributor-stat-gitlab strong {
+  color: var(--color-gitlab);
 }
 
 .contributor-stat span {

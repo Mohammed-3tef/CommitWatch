@@ -649,6 +649,53 @@ body {
 }
 
 /* =============================================================================
+   PROFILE BUTTONS
+   ============================================================================= */
+
+.status-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.profile-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 7px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  box-shadow: var(--inner-highlight);
+  transition: all var(--transition-fast);
+}
+
+.profile-btn:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+  transform: translateY(-0.5px);
+}
+
+.profile-btn:active {
+  transform: translateY(0);
+}
+
+.profile-btn.gitlab {
+  color: var(--color-gitlab);
+}
+
+.profile-btn.gitlab:hover {
+  background: var(--color-gitlab-tint);
+  border-color: rgba(252, 109, 38, 0.3);
+  color: var(--color-gitlab);
+}
+
+/* =============================================================================
    MAIN DASHBOARD VIEW
    ============================================================================= */
 

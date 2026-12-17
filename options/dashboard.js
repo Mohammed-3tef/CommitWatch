@@ -9,6 +9,7 @@ import {
 
 let activityHistory = [];
 let currentActivityPlatform = 'all';
+let currentContributorPlatform = 'all';
 let contributorSort = { key: 'name', direction: 'asc' };
 
 function escapeHtml(value) {
@@ -42,15 +43,23 @@ function formatActivityDate(timestamp) {
 }
 
 function renderActivityRepositoryOptions() {
-  const repositories = [...new Set(activityHistory.map(item => item.repo).filter(Boolean))].sort();
+  const allRepositories = [...new Set(activityHistory.map(item => item.repo).filter(Boolean))].sort();
+  const contributorRepositories = [...new Set(
+    activityHistory
+      .filter(item => currentContributorPlatform === 'all' || (item.platform || 'github') === currentContributorPlatform)
+      .map(item => item.repo)
+      .filter(Boolean)
+  )].sort();
+
   const selected = elements.activityRepository.value;
   elements.activityRepository.innerHTML = '<option value="">All repositories</option>' +
-    repositories.map(repo => `<option value="${escapeHtml(repo)}">${escapeHtml(repo)}</option>`).join('');
-  elements.activityRepository.value = repositories.includes(selected) ? selected : '';
+    allRepositories.map(repo => `<option value="${escapeHtml(repo)}">${escapeHtml(repo)}</option>`).join('');
+  elements.activityRepository.value = allRepositories.includes(selected) ? selected : '';
+
   const contributorSelected = elements.contributorRepository.value;
   elements.contributorRepository.innerHTML = '<option value="">All repositories</option>' +
-    repositories.map(repo => `<option value="${escapeHtml(repo)}">${escapeHtml(repo)}</option>`).join('');
-  elements.contributorRepository.value = repositories.includes(contributorSelected) ? contributorSelected : '';
+    contributorRepositories.map(repo => `<option value="${escapeHtml(repo)}">${escapeHtml(repo)}</option>`).join('');
+  elements.contributorRepository.value = contributorRepositories.includes(contributorSelected) ? contributorSelected : '';
 }
 
 function compareActivityItems(left, right, sort) {
@@ -167,6 +176,7 @@ function getContributorActivity() {
   const since = days ? Date.now() - days * 24 * 60 * 60 * 1000 : 0;
   return activityHistory.filter(item =>
     getActivityType(item) === 'commit' &&
+    (currentContributorPlatform === 'all' || (item.platform || 'github') === currentContributorPlatform) &&
     (!repository || item.repo === repository) &&
     (!since || (item.timestamp || 0) >= since)
   );
@@ -176,16 +186,25 @@ function aggregateContributors() {
   const contributors = new Map();
   for (const item of getContributorActivity()) {
     const name = String(item.author || '').trim() || 'Unknown contributor';
+    const platform = item.platform || 'github';
     const current = contributors.get(name) || {
-      name, commits: 0, additions: 0, deletions: 0, files: 0, highPriority: 0, lastActivity: 0
+      name,
+      commits: 0,
+      additions: 0,
+      deletions: 0,
+      files: 0,
+      highPriority: 0,
+      lastActivity: 0,
+      branches: new Set(),
+      platforms: new Set()
     };
-    if (!current.branches) current.branches = new Set();
     current.commits += 1;
     current.additions += Number(item.additions) || 0;
     current.deletions += Number(item.deletions) || 0;
     current.files += Number(item.filesChanged) || 0;
     if (item.branch) current.branches.add(item.branch);
     if (item.priority === 'high') current.highPriority += 1;
+    current.platforms.add(platform);
     current.lastActivity = Math.max(current.lastActivity, Number(item.timestamp) || 0);
     contributors.set(name, current);
   }
@@ -215,39 +234,49 @@ function formatMetric(value) {
 }
 
 function renderContributorInsights() {
+  const activity = getContributorActivity();
   const contributors = aggregateContributors();
-  const totalCommits = contributors.reduce((sum, contributor) => sum + contributor.commits, 0);
-  const additions = contributors.reduce((sum, contributor) => sum + contributor.additions, 0);
-  const deletions = contributors.reduce((sum, contributor) => sum + contributor.deletions, 0);
+  const totalCommits = activity.length;
+  const githubCommits = activity.filter(item => (item.platform || 'github') === 'github').length;
+  const gitlabCommits = activity.filter(item => item.platform === 'gitlab').length;
+
   elements.contributorCount.textContent = formatMetric(contributors.length);
   elements.contributorCommitCount.textContent = formatMetric(totalCommits);
-  elements.contributorAdditions.textContent = formatMetric(additions);
-  elements.contributorDeletions.textContent = formatMetric(deletions);
+  document.getElementById('contributor-github-commits').textContent = formatMetric(githubCommits);
+  document.getElementById('contributor-gitlab-commits').textContent = formatMetric(gitlabCommits);
 
   if (!contributors.length) {
-    elements.contributorList.innerHTML = '<tr><td colspan="8" class="empty-state">No commits match the selected repository and period.</td></tr>';
+    const platformLabel = currentContributorPlatform === 'all' ? '' : `${currentContributorPlatform} `;
+    elements.contributorList.innerHTML =
+      `<tr><td colspan="7" class="empty-state">No ${platformLabel}commits match the selected repository and period.</td></tr>`;
     return;
   }
 
   elements.contributorList.innerHTML = contributors.map(contributor => {
     const share = totalCommits ? `${((contributor.commits / totalCommits) * 100).toFixed(1)}%` : '0%';
     const lastActivity = contributor.lastActivity ? formatActivityDate(contributor.lastActivity) : 'Unknown';
-    const platform = elements.contributorRepository.value
-      ? activityHistory.find(item => getActivityType(item) === 'commit' && item.repo === elements.contributorRepository.value && item.author === contributor.name)?.platform
-      : getContributorActivity().find(item => item.author === contributor.name)?.platform;
+    const platforms = [...contributor.platforms];
+    const primaryPlatform = platforms[0];
+    const baseUrl = primaryPlatform === 'gitlab' ? 'https://gitlab.com' : 'https://github.com';
     const authorUrl = contributor.name !== 'Unknown contributor'
-      ? `${platform === 'gitlab' ? 'https://gitlab.com' : 'https://github.com'}/${encodeURIComponent(contributor.name)}`
+      ? `${baseUrl}/${encodeURIComponent(contributor.name)}`
       : '';
+    const platformCell = platforms.map(platform =>
+      `<span class="activity-platform activity-platform-${escapeHtml(platform)}">${escapeHtml(platform)}</span>`
+    ).join(' ');
     const branches = [...contributor.branches].sort();
     const branchLabel = branches.length
       ? branches.map(branch => escapeHtml(branch)).join('\n')
       : 'No branch recorded';
+    const nameHtml = authorUrl
+      ? `<a href="${escapeHtml(authorUrl)}" target="_blank" rel="noopener">${escapeHtml(contributor.name)}</a>`
+      : escapeHtml(contributor.name);
+
     return `<tr>
-      <th scope="row">${authorUrl ? `<a href="${escapeHtml(authorUrl)}" target="_blank" rel="noopener">${escapeHtml(contributor.name)}</a>` : escapeHtml(contributor.name)}</th>
+      <th scope="row">${nameHtml}</th>
+      <td class="contributor-platform-cell">${platformCell}</td>
       <td>${formatMetric(contributor.commits)}</td>
       <td>${share}</td>
-      <td>${formatMetric(contributor.additions)}</td>
-      <td>${formatMetric(contributor.deletions)}</td>
       <td class="contributor-branch-count" tabindex="0" title="${branchLabel}" aria-label="${formatMetric(contributor.branchCount)} branches: ${escapeHtml(branches.join(', '))}">${formatMetric(contributor.branchCount)}</td>
       <td>${formatMetric(contributor.files)}</td>
       <td>${escapeHtml(lastActivity)}</td>
@@ -280,11 +309,14 @@ function exportContributorsCsv() {
     return;
   }
   const totalCommits = contributors.reduce((sum, contributor) => sum + contributor.commits, 0);
-  const columns = ['contributor', 'commits', 'share', 'additions', 'deletions', 'branches', 'files_changed', 'last_activity'];
+  const columns = ['contributor', 'platforms', 'commits', 'share', 'branches', 'files_changed', 'last_activity'];
   const rows = contributors.map(contributor => [
-    contributor.name, contributor.commits,
+    contributor.name,
+    [...contributor.platforms].join(' / '),
+    contributor.commits,
     totalCommits ? `${((contributor.commits / totalCommits) * 100).toFixed(1)}%` : '0%',
-    contributor.additions, contributor.deletions, contributor.branchCount, contributor.files,
+    contributor.branchCount,
+    contributor.files,
     contributor.lastActivity ? new Date(contributor.lastActivity).toISOString() : ''
   ]);
   const csv = [columns, ...rows].map(row => row.map(value =>
@@ -1292,6 +1324,16 @@ function initDashboardEventListeners() {
   elements.refreshActivityBtn.addEventListener('click', loadActivityHistory);
   elements.exportActivityJsonBtn.addEventListener('click', exportActivityJson);
   elements.exportActivityCsvBtn.addEventListener('click', exportActivityCsv);
+  document.querySelectorAll('.contributor-platform-filter-btn').forEach(button => {
+    button.addEventListener('click', () => {
+      currentContributorPlatform = button.dataset.contributorPlatform;
+      document.querySelectorAll('.contributor-platform-filter-btn').forEach(filterButton => {
+        filterButton.classList.toggle('active', filterButton === button);
+      });
+      renderActivityRepositoryOptions();
+      renderContributorInsights();
+    });
+  });
   elements.contributorRepository.addEventListener('change', renderContributorInsights);
   elements.contributorPeriod.addEventListener('change', renderContributorInsights);
   elements.loadContributorHistoryBtn.addEventListener('click', loadContributorHistory);
