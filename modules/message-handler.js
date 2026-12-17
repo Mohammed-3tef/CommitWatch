@@ -18,7 +18,7 @@ import { fetchGitLabProjects } from './gitlab-api.js';
 import { getRepositories } from './repositories.js';
 import { checkAllRepositoriesForCommits } from './commit-monitoring.js';
 import { checkAllRepositoriesForReleases } from './release-monitoring.js';
-import { checkGitHubNotifications } from './notifications.js';
+import { checkGitHubNotifications, checkGitLabNotifications } from './notifications.js';
 import { startPolling, stopPolling } from './runtime.js';
 import {
   backfillRepositoryHistory,
@@ -108,7 +108,10 @@ export async function handleMessage(message) {
         return { success: true };
         
       case 'logoutGitLab':
-        await chrome.storage.local.remove(['gitlabToken', 'gitlabUserData', 'gitlabRepositories', 'gitlabLastCommits']);
+        await chrome.storage.local.remove([
+          'gitlabToken', 'gitlabUserData', 'gitlabRepositories', 'gitlabLastCommits',
+          'seenGitLabTodos'
+        ]);
         // Check if GitHub is still connected, if not stop polling
         if (!(await isGitHubAuthenticated())) {
           await stopPolling();
@@ -152,6 +155,9 @@ export async function handleMessage(message) {
         // Only check GitHub notifications if authenticated to GitHub
         if (await isGitHubAuthenticated()) {
           await checkGitHubNotifications();
+        }
+        if (await isGitLabAuthenticated()) {
+          await checkGitLabNotifications();
         }
         return { success: true };
         

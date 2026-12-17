@@ -155,7 +155,8 @@ export async function logout() {
     'userData', 'gitlabUserData',
     'repositories', 'gitlabRepositories',
     'lastCommits', 'gitlabLastCommits',
-    'lastReleases', 'gitlabLastReleases'
+    'lastReleases', 'gitlabLastReleases',
+    'seenGitLabTodos'
   ]);
   await stopPolling();
 }

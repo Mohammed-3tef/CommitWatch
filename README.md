@@ -38,7 +38,7 @@ A Chrome Extension (Manifest v3) that intelligently monitors **GitHub and GitLab
 - **Real-time commit monitoring** for all repositories you're involved in (owner, collaborator, organization member) on **GitHub and GitLab**
 - **Intelligent priority classification** - analyzes files, changes, and patterns automatically
 - **Release & Tag notifications** - monitors GitHub Releases, GitLab Releases, and Git tags
-- **Native notifications** - PR/MR reviews, mentions, CI failures, security alerts (GitHub & GitLab)
+- **Native notifications** - GitHub notifications and GitLab to-dos for assignments, mentions, review requests, and failed builds
 - **Recent Activity feed** - unified view of all commits, releases, and notifications, filterable by platform
 - **Repository Contributor Insights** - compare commit activity, change volume, priority, and last activity by contributor for a selected repository
 

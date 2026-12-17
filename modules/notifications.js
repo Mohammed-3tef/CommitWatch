@@ -5,6 +5,7 @@
 import { truncate, formatTime, getNotificationTypeInfo, getStorage, setStorage, getSettings } from './support.js';
 import { analyzeCommitType } from './commit-analysis.js';
 import { fetchGitHub } from './github-api.js';
+import { fetchGitLab } from './gitlab-api.js';
 
 /**
  * Unified Chrome notification creator for all types.
@@ -257,6 +258,98 @@ export async function checkGitHubNotifications() {
   } catch (error) {
     console.error('[Commit Watch] Error checking GitHub notifications:', error);
   }
+}
+
+/**
+ * Fetch and process pending GitLab to-dos as activity notifications.
+ */
+export async function checkGitLabNotifications() {
+  try {
+    const settings = await getSettings();
+    if (!settings.notificationsEnabled) return;
+
+    const response = await fetchGitLab('/todos?state=pending&per_page=50');
+    if (!response.ok) {
+      throw new Error(`Failed to fetch GitLab to-dos: ${response.status}`);
+    }
+
+    const todos = await response.json();
+    if (!Array.isArray(todos)) {
+      throw new Error('GitLab to-do response was not a list');
+    }
+
+    const { seenGitLabTodos = [] } = await getStorage('seenGitLabTodos');
+    const seenSet = new Set(seenGitLabTodos.map(String));
+    const newTodos = todos.filter(todo => !seenSet.has(String(todo.id)));
+
+    for (const todo of newTodos.slice(0, 5)) {
+      await sendGitLabNotification(todo);
+      seenSet.add(String(todo.id));
+    }
+
+    await setStorage({ seenGitLabTodos: [...seenSet].slice(-1000) });
+  } catch (error) {
+    console.error('[Commit Watch] Error checking GitLab notifications:', error);
+  }
+}
+
+async function sendGitLabNotification(todo) {
+  const action = (todo.action_name || 'activity').replace(/_/g, ' ');
+  const targetType = todo.target_type || 'Activity';
+  const targetTypeLabel = targetType.replace(/([a-z])([A-Z])/g, '$1 $2');
+  const target = todo.target || {};
+  const project = todo.project || {};
+  const repoName = project.path_with_namespace || project.name || 'GitLab';
+  const authorName = todo.author?.name || todo.author?.username;
+  const title = target.title || todo.body || `${action} ${targetTypeLabel}`;
+  const message = `${action}${authorName ? ` by ${authorName}` : ''}`;
+  const notificationId = `gitlab-todo-${todo.id}`;
+  const type = {
+    MergeRequest: 'PullRequest',
+    Issue: 'Issue',
+    Commit: 'code',
+    Vulnerability: 'security_alert',
+    'AlertManagement::Alert': 'security_alert'
+  }[targetType] || 'default';
+  const typeInfo = getNotificationTypeInfo(type);
+  const highPriorityActions = [
+    'approval_required',
+    'build_failed',
+    'member_access_requested',
+    'review_changes_requested',
+    'review_requested',
+    'unmergeable'
+  ];
+  const isHighPriority = highPriorityActions.includes(todo.action_name) ||
+    type === 'security_alert';
+
+  await createUnifiedNotification({
+    id: notificationId,
+    platformName: 'GitLab',
+    repoName,
+    title,
+    message,
+    contextMessage: `${formatTime()} · ${typeInfo.label}`,
+    buttons: [
+      { title: 'View on GitLab' },
+      { title: 'Mark as Read' }
+    ],
+    priority: isHighPriority ? 2 : 1,
+    requireInteraction: isHighPriority
+  });
+
+  await storeNotificationHistory({
+    id: notificationId,
+    type: 'gitlab',
+    platform: 'gitlab',
+    subType: targetType,
+    reason: todo.action_name,
+    priority: isHighPriority ? 'high' : 'medium',
+    repo: repoName,
+    author: authorName,
+    title,
+    url: todo.target_url || target.web_url || 'https://gitlab.com/dashboard/todos'
+  });
 }
 
 /**

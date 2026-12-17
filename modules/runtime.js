@@ -3,10 +3,10 @@
  */
 
 import { ALARM_NAME, DEFAULT_CHECK_INTERVAL, getSettings, getStorage, setStorage, refreshBadge, clearUnreadCount } from './support.js';
-import { isAuthenticated } from './auth.js';
+import { isAuthenticated, isGitHubAuthenticated, isGitLabAuthenticated } from './auth.js';
 import { checkAllRepositoriesForCommits } from './commit-monitoring.js';
 import { checkAllRepositoriesForReleases } from './release-monitoring.js';
-import { checkGitHubNotifications } from './notifications.js';
+import { checkGitHubNotifications, checkGitLabNotifications } from './notifications.js';
 import { getRepositories } from './repositories.js';
 import { backfillAllRepositoriesHistory } from './activity-backfill.js';
 
@@ -48,7 +48,12 @@ export function setupAlarmHandler() {
       if (await isAuthenticated()) {
         await checkAllRepositoriesForCommits();
         await checkAllRepositoriesForReleases();
-        await checkGitHubNotifications();
+        if (await isGitHubAuthenticated()) {
+          await checkGitHubNotifications();
+        }
+        if (await isGitLabAuthenticated()) {
+          await checkGitLabNotifications();
+        }
       } else {
         console.log('[Commit Watch] Not authenticated, stopping polling');
         await stopPolling();
@@ -99,7 +104,12 @@ export function setupCommandHandlers() {
         if (await isAuthenticated()) {
           await checkAllRepositoriesForCommits();
           await checkAllRepositoriesForReleases();
-          await checkGitHubNotifications();
+          if (await isGitHubAuthenticated()) {
+            await checkGitHubNotifications();
+          }
+          if (await isGitLabAuthenticated()) {
+            await checkGitLabNotifications();
+          }
           await chrome.notifications.create('check-complete', {
             type: 'basic',
             iconUrl: 'icons/icon128.png',
