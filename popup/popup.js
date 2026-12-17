@@ -369,12 +369,12 @@ function renderActivityList() {
           <a href="${item.url}" target="_blank" class="activity-item release-item">
             <div class="activity-header">
               ${platformBadge}
-              <span class="activity-repo">${truncate(item.repo, 22)}</span>
+              <span class="activity-repo">${truncate(item.repo, 50)}</span>
               <span class="activity-time">${formatRelativeTime(item.timestamp)}</span>
             </div>
             <div class="activity-message">
               <span class="priority-indicator">${emoji}</span>
-              ${typeLabel}: ${truncate(item.releaseName || item.tagName, 50)}${prereleaseLabel}
+              ${typeLabel}: ${truncate(item.releaseName || item.tagName, 60)}${prereleaseLabel}
             </div>
             <div class="activity-author">Version ${item.tagName}</div>
           </a>
@@ -392,12 +392,12 @@ function renderActivityList() {
           <a href="${item.url}" target="_blank" class="activity-item ${priorityClass}">
             <div class="activity-header">
               ${platformBadge}
-              <span class="activity-repo">${truncate(item.repo, 22)}</span>
+              <span class="activity-repo">${truncate(item.repo, 50)}</span>
               <span class="activity-time">${formatRelativeTime(item.timestamp)}</span>
             </div>
             <div class="activity-message">
               <span class="priority-indicator">${priorityEmoji[item.priority] || ''}</span>
-              ${truncate(item.message, 50)}
+              ${truncate(item.message, 60)}
             </div>
             <div class="activity-author">by ${item.author}</div>
           </a>
@@ -408,11 +408,11 @@ function renderActivityList() {
           <a href="${item.url}" target="_blank" class="activity-item">
             <div class="activity-header">
               ${platformBadge}
-              <span class="activity-repo">${truncate(item.repo, 22)}</span>
+              <span class="activity-repo">${truncate(item.repo, 50)}</span>
               <span class="activity-time">${formatRelativeTime(item.timestamp)}</span>
             </div>
             <div class="activity-message">
-              ${truncate(item.message || item.title || 'Notification', 50)}
+              ${truncate(item.message || item.title || 'Notification', 60)}
             </div>
           </a>
         `;
